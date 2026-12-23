@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plano Interactivo de Boda — Casa de Campo</title>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --accent: #f1f5f9;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+    html.dark {
+      --background: #0b1120;
+      --card: #111827;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --border: #1f2937;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --accent: #1e293b;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%; margin: 0; padding: 0; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      background: var(--background);
+      color: var(--foreground);
+      -webkit-font-smoothing: antialiased;
+    }
+    body { display: flex; flex-direction: column; width: 100%; }
+    button, input, select, label { font-family: inherit; color: inherit; }
+    button { cursor: pointer; }
+    .hidden { display: none !important; }
+    .no-select { user-select: none; -webkit-user-select: none; }
+    .map-cursor-grab { cursor: grab; }
+    .map-cursor-grabbing { cursor: grabbing; }
+    .map-cursor-crosshair { cursor: crosshair; }
+    .item-group { cursor: move; }
+    .rotate-handle { cursor: grab; }
+    .rotate-handle:active { cursor: grabbing; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* Top Header */
+    header {
+      flex-shrink: 0;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 20;
+    }
+    .header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand { display: flex; align-items: center; gap: 8px; }
+    .brand-icon {
+      width: 28px; height: 28px; border-radius: 6px;
+      background: var(--primary); color: var(--primary-foreground);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 12px; flex-shrink: 0;
+    }
+    .brand h1 { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.2; }
+    .brand p { margin: 0; font-size: 12px; color: var(--muted-foreground); line-height: 1.2; }
+    .guest-pill {
+      display: flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--background);
+      font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+    .header-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .btn {
+      font-size: 12px; padding: 6px 10px; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--background);
+      color: var(--foreground); display: inline-flex; align-items: center; gap: 4px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: var(--accent); }
+    .btn-primary {
+      background: var(--primary); color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .btn-primary:hover { filter: brightness(1.06); background: var(--primary); }
+    .btn-danger { border-color: var(--error); color: var(--error); }
+    .btn-danger:hover { background: var(--error); color: #fff; }
+    select.btn { padding: 5px 8px; outline: none; }
+
+    /* Workspace */
+    .workspace { flex: 1; display: flex; min-height: 0; position: relative; overflow: hidden; }
+    main { flex: 1; position: relative; min-width: 0; height: 100%; overflow: hidden; background: var(--background); }
+    #map-svg { width: 100%; height: 100%; display: block; }
+
+    /* Floating panels on map */
+    .floating-bar {
+      position: absolute; z-index: 10;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      font-size: 12px;
+    }
+    .zoom-bar { top: 12px; left: 12px; padding: 4px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .zoom-btn {
+      font-size: 12px; padding: 4px 8px; border-radius: 5px; border: none;
+      background: transparent; color: var(--foreground);
+    }
+    .zoom-btn:hover { background: var(--accent); }
+    .divider-v { width: 1px; height: 16px; background: var(--border); margin: 0 2px; }
+
+    .layer-bar {
+      bottom: 12px; left: 12px; padding: 6px 10px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    }
+    .layer-bar label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+    .layer-bar input[type="checkbox"] { accent-color: var(--primary); margin: 0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted-foreground); }
+
+    .scale-box {
+      bottom: 12px; right: 12px; padding: 6px 10px;
+      pointer-events: none; display: flex; align-items: center; gap: 8px;
+    }
+    .scale-line { height: 6px; border-left: 1.5px solid var(--foreground); border-right: 1.5px solid var(--foreground); border-bottom: 1.5px solid var(--foreground); }
+
+    .ruler-banner {
+      top: 54px; left: 12px; padding: 6px 12px;
+      border-color: var(--primary); display: flex; align-items: center; gap: 8px;
+    }
+
+    .compass {
+      position: absolute; top: 54px; right: 12px; z-index: 5; pointer-events: none;
+      width: 40px; height: 40px; border-radius: 50%;
+      background: var(--card); border: 1px solid var(--border);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; opacity: 0.85;
+    }
+
+    /* Inspector */
+    .inspector {
+      top: 12px; right: 12px; width: 256px; padding: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.14);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .insp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .insp-input-title {
+      width: 100%; font-weight: 600; font-size: 13px; background: transparent;
+      border: none; border-bottom: 1px solid transparent; padding: 2px 0; outline: none;
+    }
+    .insp-input-title:hover { border-bottom-color: var(--border); }
+    .insp-input-title:focus { border-bottom-color: var(--primary); }
+    .insp-sec { border-top: 1px solid var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .num-input {
+      width: 100%; background: var(--background); border: 1px solid var(--border);
+      border-radius: 5px; padding: 4px 6px; font-size: 12px;
+    }
+    .insp-btn {
+      font-size: 12px; padding: 5px 6px; border-radius: 5px;
+      border: 1px solid var(--border); background: var(--background);
+      text-align: center;
+    }
+    .insp-btn:hover { background: var(--accent); }
+
+    /* Sidebar */
+    aside {
+      width: 320px; flex-shrink: 0;
+      background: var(--card); border-left: 1px solid var(--border);
+      display: flex; flex-direction: column; height: 100%; overflow: hidden; z-index: 20;
+    }
+    .tabs { display: flex; border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 600; flex-shrink: 0; }
+    .tab-btn {
+      flex: 1; padding: 10px 8px; background: transparent; border: none;
+      border-bottom: 2px solid transparent; color: var(--muted-foreground);
+    }
+    .tab-btn.active { border-bottom-color: var(--primary); color: var(--foreground); }
+    .sidebar-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 14px; }
+    .cat-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--muted-foreground); margin: 0 0 6px 0;
+    }
+    .cat-list { display: flex; flex-direction: column; gap: 6px; }
+    .cat-item {
+      width: 100%; text-align: left; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--background);
+      display: flex; align-items: flex-start; gap: 10px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .cat-item:hover { border-color: var(--primary); background: var(--accent); }
+    .swatch { width: 13px; height: 13px; border-radius: 3px; margin-top: 2px; flex-shrink: 0; }
+    .cat-item-body { flex: 1; min-width: 0; }
+    .cat-item-name { font-size: 12px; font-weight: 600; display: flex; justify-content: space-between; gap: 6px; }
+    .cat-item-desc { font-size: 12px; color: var(--muted-foreground); margin-top: 2px; line-height: 1.3; }
+
+    .summary-card {
+      padding: 10px; border-radius: 8px;
+      background: var(--background); border: 1px solid var(--border);
+      font-size: 12px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .summary-row { display: flex; justify-content: space-between; gap: 8px; }
+    .placed-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--background); cursor: pointer; font-size: 12px;
+    }
+    .placed-row:hover { background: var(--accent); }
+    .placed-row.selected { border-color: var(--primary); background: rgba(37,99,235,0.08); }
+
+    .sidebar-foot {
+      flex-shrink: 0; padding: 10px 12px; border-top: 1px solid var(--border);
+      font-size: 12px; color: var(--muted-foreground); background: var(--background);
+    }
+    kbd { padding: 1px 4px; border-radius: 3px; border: 1px solid var(--border); font-size: 11px; }
+
+    .mobile-only { display: none; }
+    @media (max-width: 768px) {
+      .brand p, .hide-sm { display: none; }
+      .mobile-only { display: inline-flex; }
+      aside {
+        position: absolute; right: 0; top: 0; bottom: 0;
+        box-shadow: -4px 0 20px rgba(0,0,0,0.2);
+      }
+      aside.mobile-closed { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP BAR -->
+  <header>
+    <div class="header-left">
+      <div class="brand">
+        <span class="brand-icon">M</span>
+        <div>
+          <h1>Plano de Boda — Casa de Campo</h1>
+          <p>Escala real 1:1 (metros) · 448 m² útiles en 3 zonas · Funciona 100% offline</p>
+        </div>
+      </div>
+
+      <div class="guest-pill">
+        <span id="guest-dot" class="dot"></span>
+        <span id="guest-count">0 inv.</span>
+        <span class="muted">/ 60–70 inv.</span>
+      </div>
+    </div>
+
+    <div class="header-controls">
+      <select id="preset-select" class="btn" title="Cargar propuesta de distribución">
+        <option value="">Cargar propuesta...</option>
+        <option value="propuesta1">Propuesta 1: Cena Z2 + Fiesta Patio Z3</option>
+        <option value="propuesta2">Propuesta 2: Imperial Z1 + Fiesta Z2</option>
+        <option value="vacio">Vaciar plano (empezar de cero)</option>
+      </select>
+
+      <button id="btn-ruler" class="btn" title="Medir distancia entre dos puntos">📏 <span class="hide-sm">Regla</span></button>
+      <button id="btn-clearance" class="btn btn-primary" title="Mostrar/ocultar zona de paso recomendada (+50 cm)">↔ <span class="hide-sm">Pasillos</span></button>
+      <button id="btn-theme" class="btn" title="Cambiar tema claro/oscuro">🌓</button>
+      <button id="btn-export" class="btn" title="Guardar distribución en archivo JSON">Guardar</button>
+      <label class="btn" title="Cargar distribución desde archivo JSON" style="cursor:pointer;">
+        Cargar
+        <input id="input-import" type="file" accept=".json" class="hidden" />
+      </label>
+      <button id="btn-toggle-sidebar" class="btn btn-primary mobile-only">+ Elementos</button>
+    </div>
+  </header>
+
+  <!-- WORKSPACE -->
+  <div class="workspace">
+    <main>
+      <!-- Zoom & Zone Jump bar -->
+      <div class="floating-bar zoom-bar">
+        <button data-view="all" class="zoom-btn view-btn" style="font-weight:600;">Todo</button>
+        <button data-view="z1" class="zoom-btn view-btn">Zona 1</button>
+        <button data-view="z2" class="zoom-btn view-btn">Zona 2</button>
+        <button data-view="z3" class="zoom-btn view-btn">Zona 3</button>
+        <div class="divider-v"></div>
+        <button id="btn-zoom-in" class="zoom-btn" style="font-weight:700;padding:4px 7px;" title="Acercar">+</button>
+        <button id="btn-zoom-out" class="zoom-btn" style="font-weight:700;padding:4px 7px;" title="Alejar">−</button>
+      </div>
+
+      <!-- Layer toggles -->
+      <div class="floating-bar layer-bar">
+        <label><input id="chk-grid" type="checkbox" checked /> Grilla 1m</label>
+        <label><input id="chk-labels" type="checkbox" checked /> Etiquetas</label>
+        <label><input id="chk-trees" type="checkbox" checked /> Árboles</label>
+        <label><input id="chk-snap" type="checkbox" checked /> Ajuste 25cm</label>
+        <span class="hide-sm muted">|</span>
+        <span id="cursor-coords" class="hide-sm mono muted">0.0m, 0.0m</span>
+      </div>
+
+      <!-- Scale bar -->
+      <div class="floating-bar scale-box">
+        <div id="scale-bar" class="scale-line" style="width:60px;"></div>
+        <span id="scale-label" class="mono">5 m</span>
+      </div>
+
+      <!-- Ruler banner -->
+      <div id="ruler-banner" class="floating-bar ruler-banner hidden">
+        <span>📏 Modo Regla: hacé clic en dos puntos para medir.</span>
+        <span id="ruler-result" class="mono" style="font-weight:700;color:var(--primary);"></span>
+        <button id="btn-ruler-clear" class="zoom-btn muted" style="text-decoration:underline;">Limpiar</button>
+      </div>
+
+      <!-- Compass -->
+      <div class="compass hide-sm">
+        <span style="color:var(--error);line-height:1;">N</span>
+        <span class="muted" style="line-height:1;">↑</span>
+      </div>
+
+      <!-- Selected Item Inspector -->
+      <div id="inspector" class="floating-bar inspector hidden">
+        <div class="insp-head">
+          <div style="flex:1;min-width:0;">
+            <input id="insp-label" type="text" class="insp-input-title" />
+            <div id="insp-dims" class="muted" style="margin-top:2px;"></div>
+          </div>
+          <button id="insp-close" class="zoom-btn muted" title="Deseleccionar">✕</button>
+        </div>
+
+        <div id="insp-size-row" class="insp-sec grid-2 hidden">
+          <label>
+            <span class="muted">Largo (m)</span>
+            <input id="insp-w" type="number" step="0.25" min="0.5" max="20" class="num-input mono" />
+          </label>
+          <label>
+            <span class="muted">Ancho (m)</span>
+            <input id="insp-h" type="number" step="0.25" min="0.5" max="20" class="num-input mono" />
+          </label>
+        </div>
+
+        <div class="insp-sec">
+          <div class="summary-row">
+            <span class="muted">Rotación</span>
+            <span id="insp-angle" class="mono" style="font-weight:600;">0°</span>
+          </div>
+          <div class="grid-4">
+            <button data-rot="-15" class="insp-btn rot-btn">-15°</button>
+            <button data-rot="15" class="insp-btn rot-btn">+15°</button>
+            <button data-rot="90" class="insp-btn rot-btn">+90°</button>
+            <button data-setrot="0" class="insp-btn setrot-btn">0°</button>
+          </div>
+          <div class="grid-2">
+            <button data-setrot="38.4" class="insp-btn setrot-btn" title="Alinear paralelo a Zona 1 y Zona 2">Alinear Z1/Z2</button>
+            <button data-setrot="17.5" class="insp-btn setrot-btn" title="Alinear paralelo al Patio Central">Alinear Patio</button>
+          </div>
+        </div>
+
+        <div class="insp-sec grid-2">
+          <button id="insp-dup" class="insp-btn" style="font-weight:600;">Duplicar</button>
+          <button id="insp-del" class="insp-btn btn-danger" style="font-weight:600;">Eliminar</button>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE SVG MAP -->
+      <svg id="map-svg" class="no-select map-cursor-grab" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <pattern id="roof-pattern" width="0.9" height="0.9" patternUnits="userSpaceOnUse" patternTransform="rotate(14)">
+            <rect width="0.9" height="0.9" fill="#b85d43" fill-opacity="0.88" />
+            <path d="M 0 0.45 L 0.9 0.45 M 0.45 0 L 0.45 0.9" stroke="#8c3f2b" stroke-width="0.08" stroke-opacity="0.55" />
+          </pattern>
+          <pattern id="dance-pattern" width="1" height="1" patternUnits="userSpaceOnUse">
+            <rect width="1" height="1" fill="var(--primary)" fill-opacity="0.12" />
+            <rect width="0.5" height="0.5" fill="var(--primary)" fill-opacity="0.18" />
+            <rect x="0.5" y="0.5" width="0.5" height="0.5" fill="var(--primary)" fill-opacity="0.18" />
+          </pattern>
+          <pattern id="grid-1m" width="1" height="1" patternUnits="userSpaceOnUse">
+            <path d="M 1 0 L 0 0 0 1" fill="none" stroke="var(--border)" stroke-width="0.04" stroke-opacity="0.7" />
+          </pattern>
+          <pattern id="grid-5m" width="5" height="5" patternUnits="userSpaceOnUse">
+            <rect width="5" height="5" fill="url(#grid-1m)" />
+            <path d="M 5 0 L 0 0 0 5" fill="none" stroke="var(--border)" stroke-width="0.09" stroke-opacity="0.95" />
+          </pattern>
+          <linearGradient id="pool-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.7" />
+            <stop offset="100%" stop-color="#0284c7" stop-opacity="0.82" />
+          </linearGradient>
+        </defs>
+        <g id="layer-grid"><rect x="-120" y="-100" width="240" height="200" fill="url(#grid-5m)" /></g>
+        <g id="layer-site"></g>
+        <g id="layer-labels"></g>
+        <g id="layer-items"></g>
+        <g id="layer-ruler"></g>
+      </svg>
+    </main>
+
+    <!-- RIGHT SIDEBAR -->
+    <aside id="sidebar" class="mobile-closed">
+      <div class="tabs">
+        <button id="tab-palette" class="tab-btn active">Agregar Elementos</button>
+        <button id="tab-summary" class="tab-btn">Resumen (<span id="item-total-badge">0</span>)</button>
+        <button id="btn-close-sidebar" class="zoom-btn mobile-only muted" style="padding:0 12px;">✕</button>
+      </div>
+
+      <div id="panel-palette" class="sidebar-body">
+        <p class="muted" style="margin:0;font-size:12px;">
+          Hacé clic en un elemento para agregarlo al centro de tu vista actual. Después arrastralo, rotalo o alinealo con las zonas.
+        </p>
+        <div id="catalog-list" style="display:flex;flex-direction:column;gap:14px;"></div>
+      </div>
+
+      <div id="panel-summary" class="sidebar-body hidden">
+        <div class="summary-card">
+          <div style="font-weight:700;margin-bottom:2px;">Resumen de la Boda</div>
+          <div class="summary-row"><span class="muted">Invitados sentados:</span><span id="sum-guests" class="mono" style="font-weight:700;">0</span></div>
+          <div class="summary-row"><span class="muted">Mesas colocadas:</span><span id="sum-tables" class="mono" style="font-weight:700;">0</span></div>
+          <div class="summary-row"><span class="muted">Área útil total:</span><span class="mono" style="font-weight:700;">448,2 m²</span></div>
+        </div>
+
+        <div class="summary-card">
+          <div style="font-weight:700;margin-bottom:2px;">Referencias de Zonas</div>
+          <div class="summary-row"><span style="color:#10b981;font-weight:600;">● Zona 1 (Corredor)</span><span class="mono">218,3 m²</span></div>
+          <div class="muted" style="margin-bottom:4px;">~35,8 m × 6,1 m · Ideal banquete imperial o chill</div>
+          <div class="summary-row"><span style="color:#0ea5e9;font-weight:600;">● Zona 2 (Claro Casa)</span><span class="mono">161,2 m²</span></div>
+          <div class="muted" style="margin-bottom:4px;">~19,5 m × 7,4 m · Ideal cena principal o baile</div>
+          <div class="summary-row"><span style="color:#f59e0b;font-weight:600;">● Zona 3 (Patio)</span><span class="mono">68,7 m²</span></div>
+          <div class="muted">~10,4 m × 6,7 m · Ideal DJ + pista + barra</div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="font-weight:700;font-size:12px;">Elementos en el mapa</div>
+          <div id="placed-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+        </div>
+      </div>
+
+      <div class="sidebar-foot">
+        <strong>Tips:</strong> Rueda para zoom · Arrastrar fondo para mover · <kbd>Del</kbd> borra · <kbd>Ctrl+D</kbd> duplica.
+      </div>
+    </aside>
+  </div>
+
+  <script>
+  (() => {
+    const SITE = {
+      plot: [[-69.72, -16.62], [-39.51, -45.87], [14.87, -6.28], [-14.71, 25.68]],
+      zones: [
+        {
+          id: 'z1', name: 'Zona 1 · Corredor', area: '218,3 m²', dims: '~35,8 × 6,1 m',
+          color: '#10b981', angle: 38.4,
+          points: [[-55.65, -27.26], [-27.33, -4.82], [-31.40, -1.20], [-59.56, -21.23]],
+          labelPos: [-43.5, -13.6], viewBox: [-64, -32, 42, 36]
+        },
+        {
+          id: 'z2', name: 'Zona 2 · Claro Casa', area: '161,2 m²', dims: '~19,5 × 7,4 m',
+          color: '#0ea5e9', angle: 38.4,
+          points: [[-20.32, -0.33], [-5.07, 11.76], [-7.49, 15.86], [-15.67, 12.79], [-30.36, 1.07]],
+          labelPos: [-17.8, 6.6], viewBox: [-35, -5, 36, 26]
+        },
+        {
+          id: 'z3', name: 'Zona 3 · Patio Central', area: '68,7 m²', dims: '~10,4 × 6,7 m',
+          color: '#f59e0b', angle: 17.5,
+          points: [[-19.22, -6.84], [-17.30, -13.46], [-7.33, -10.32], [-9.75, -4.06]],
+          labelPos: [-13.4, -8.7], viewBox: [-25, -18, 24, 19]
+        }
+      ],
+      buildings: [
+        { name: 'Casa Principal', cx: 1.0, cy: 0.8, w: 8.4, h: 13.8, angle: 13.7 },
+        { name: 'Anexo / Casa 2', cx: -11.6, cy: -17.8, w: 7.8, h: 13.2, angle: 10.2 },
+        { name: 'Galpón', cx: -14.9, cy: -3.7, w: 2.4, h: 3.4, angle: 18 }
+      ],
+      pool: { cx: -21.0, cy: -17.2, rx: 2.9, ry: 4.9, angle: 10 },
+      driveway: 'M 15 -22 C 12 -14, 10 -6, 8 4 C 6 14, 4 20, -2 28 M 9 -5 C 4 -11, -2 -14, -8 -12',
+      trees: [
+        [-45,-36,2.8],[-39,-39,2.6],[-33,-34,2.8],[-41,-31,2.7],[-48,-29,2.6],
+        [-35,-28,2.5],[-29,-31,2.7],[-25,-26,2.6],[-32,-22,2.7],[-38,-24,2.6],
+        [-44,-23,2.5],[-23,-34,2.6],[-18,-29,2.5],[-27,-21,2.4],[-34,-17,2.6],
+        [-40,-19,2.5],[-29,-13,2.7],[-24,-10,2.5],[-32,-8,2.4],
+        [-54,-31,2.9],[-50,-35,2.7],[-58,-26,2.8],[-63,-20,3.2],
+        [-59,-16,3.2],[-54,-12,3.0],[-49,-8,3.1],[-44,-4,3.0],[-39,0,3.0],
+        [-34,4,3.2],[-29,8,3.0],[-24,12,3.1],[-19,16,3.4],[-14,20,3.2],
+        [-3,13,3.5],[-6,18,3.2],[2,15,2.8],
+        [-4,-22,2.4],[1,-18,2.5],[6,-13,2.4],[-10,-26,2.5],[-2,-27,2.6]
+      ]
+    };
+
+    const FULL_VIEWBOX = [-74, -49, 95, 79];
+
+    const CATALOG = [
+      {
+        category: 'Mesas de Invitados (1,80 × 0,75 m)',
+        items: [
+          { type: 'table_rect_8', name: 'Mesa 8 pers. (3+3 y cabeceras)', short: 'Mesa 8p', desc: 'Mesa 1,80×0,75 m · Con sillas: 2,90×1,85 m', w: 2.90, h: 1.85, tableW: 1.80, tableH: 0.75, guests: 8, clearance: 0.50, color: '#d97706' },
+          { type: 'table_imp_8', name: 'Mesa Imperial 8p (4+4 sin cabec.)', short: 'Imperial 8p', desc: 'Mesa 1,80×0,75 m · Con sillas: 1,80×1,85 m (para unir en fila)', w: 1.80, h: 1.85, tableW: 1.80, tableH: 0.75, guests: 8, clearance: 0.50, color: '#b45309' },
+          { type: 'table_novios', name: 'Mesa Novios (2 pers.)', short: 'Novios', desc: 'Mesa 1,80×0,75 m · Con 2 sillas: 1,80×1,30 m', w: 1.80, h: 1.30, tableW: 1.80, tableH: 0.75, guests: 2, clearance: 0.50, color: '#ec4899' }
+        ]
+      },
+      {
+        category: 'Buffet y Barra',
+        items: [
+          { type: 'buffet_1', name: 'Mesa Buffet Simple', short: 'Buffet', desc: 'Mesa 1,80×0,75 m (+1,0 m fila servicio)', w: 1.80, h: 0.75, guests: 0, serviceFront: 1.0, color: '#16a34a' },
+          { type: 'buffet_2', name: 'Estación Buffet Doble', short: 'Buffet ×2', desc: '2 mesas juntas: 3,60×0,75 m (+1,0 m fila)', w: 3.60, h: 0.75, guests: 0, serviceFront: 1.0, color: '#15803d' },
+          { type: 'bar', name: 'Barra de Tragos', short: 'Barra', desc: '3,00×1,80 m (mostrador + bartender, +1,2 m frente)', w: 3.00, h: 1.80, guests: 0, serviceFront: 1.2, color: '#0284c7' },
+          { type: 'sweet_table', name: 'Mesa Dulce / Torta', short: 'Mesa Dulce', desc: '1,80×0,75 m (+0,8 m frente)', w: 1.80, h: 0.75, guests: 0, serviceFront: 0.8, color: '#db2777' }
+        ]
+      },
+      {
+        category: 'DJ y Zona de Baile',
+        items: [
+          { type: 'dj', name: 'Cabina DJ + Parlantes', short: 'DJ + Sonido', desc: '3,50×2,00 m (mesa DJ + espacio atrás + 2 parlantes)', w: 3.50, h: 2.00, guests: 0, clearance: 0.4, color: '#7c3aed' },
+          { type: 'dance_5x5', name: 'Pista de Baile (5 × 5 m)', short: 'Pista 5×5m', desc: '25 m² · Ideal para 30–40 pers. bailando', w: 5.00, h: 5.00, guests: 0, resizable: true, color: '#6366f1' },
+          { type: 'dance_6x4', name: 'Pista de Baile (6 × 4 m)', short: 'Pista 6×4m', desc: '24 m² · Formato rectangular', w: 6.00, h: 4.00, guests: 0, resizable: true, color: '#6366f1' }
+        ]
+      },
+      {
+        category: 'Extras de Campo',
+        items: [
+          { type: 'living', name: 'Zona Living / Chill', short: 'Living', desc: '3,00×2,50 m (sillones + mesita)', w: 3.00, h: 2.50, guests: 0, color: '#0d9488' },
+          { type: 'gazebo', name: 'Carpa / Gazebo (3 × 3 m)', short: 'Carpa', desc: '3,00×3,00 m (redimensionable)', w: 3.00, h: 3.00, guests: 0, resizable: true, color: '#64748b' },
+          { type: 'obstacle', name: 'Obstáculo / Árbol puntual', short: 'Obstáculo', desc: '2,00×2,00 m (ajustable en el inspector)', w: 2.00, h: 2.00, guests: 0, resizable: true, color: '#dc2626' }
+        ]
+      }
+    ];
+
+    const CATALOG_MAP = {};
+    CATALOG.forEach(cat => cat.items.forEach(it => { CATALOG_MAP[it.type] = it; }));
+
+    function buildPreset(name) {
+      const items = [];
+      let uid = 1;
+      const add = (type, x, y, angle, label) => {
+        const def = CATALOG_MAP[type];
+        items.push({ id: 'it_' + (uid++), type, x: +x.toFixed(2), y: +y.toFixed(2), w: def.w, h: def.h, angle: +angle.toFixed(1), label: label || def.short });
+      };
+
+      if (name === 'propuesta1') {
+        const angZ2 = 38.4, rad = angZ2 * Math.PI / 180;
+        const ux = Math.cos(rad), uy = Math.sin(rad), vx = -uy, vy = ux;
+        const cx = -17.6, cy = 6.2;
+        const cols = [-5.4, -1.8, 1.8, 5.4], rows = [-1.85, 1.85];
+        let mNum = 1;
+        rows.forEach(r => cols.forEach(c => add('table_rect_8', cx + c*ux + r*vx, cy + c*uy + r*vy, angZ2, `Mesa ${mNum++}`)));
+        add('table_novios', cx - 8.5*ux, cy - 8.5*uy, angZ2 + 90, 'Novios');
+        add('buffet_2', -22.8, -0.3, angZ2, 'Buffet Principal');
+
+        const angZ3 = 17.5, r3 = angZ3 * Math.PI / 180;
+        const u3x = Math.cos(r3), u3y = Math.sin(r3);
+        const c3x = -13.4, c3y = -8.7;
+        add('dj', c3x - 3.6*u3x, c3y - 3.6*u3y, angZ3 - 90, 'DJ + Sonido');
+        add('dance_5x5', c3x + 0.2*u3x, c3y + 0.2*u3y, angZ3, 'Pista 5×5m');
+        add('bar', c3x + 3.9*u3x, c3y + 3.9*u3y, angZ3 + 90, 'Barra Tragos');
+
+        add('sweet_table', -32.2, -5.0, angZ2, 'Mesa Dulce');
+        add('living', -36.5, -8.3, angZ2, 'Living 1');
+        add('living', -41.2, -12.0, angZ2, 'Living 2');
+      } else if (name === 'propuesta2') {
+        const angZ1 = 38.4, rad = angZ1 * Math.PI / 180;
+        const ux = Math.cos(rad), uy = Math.sin(rad), vx = -uy, vy = ux;
+        const c1x = -43.5, c1y = -13.6;
+        [-8.1, -6.3, -4.5, -2.7, 0.9, 2.7, 4.5, 6.3, 8.1].forEach((off, i) => add('table_imp_8', c1x + off*ux, c1y + off*uy, angZ1, `Imperial ${i+1}`));
+        add('buffet_2', c1x + 12.2*ux - 0.8*vx, c1y + 12.2*uy - 0.8*vy, angZ1, 'Buffet Doble');
+
+        const c2x = -17.6, c2y = 6.2;
+        add('dj', c2x + 6.2*ux, c2y + 6.2*uy, angZ1 + 90, 'DJ + Sonido');
+        add('dance_6x4', c2x + 1.5*ux, c2y + 1.5*uy, angZ1, 'Pista 6×4m');
+        add('bar', c2x - 4.2*ux - 1.4*vx, c2y - 4.2*uy - 1.4*vy, angZ1, 'Barra Tragos');
+        add('living', c2x - 4.5*ux + 1.6*vx, c2y - 4.5*uy + 1.6*vy, angZ1, 'Living Fiesta');
+
+        const angZ3 = 17.5;
+        add('sweet_table', -12.0, -10.3, angZ3, 'Mesa Dulce');
+        add('living', -15.5, -8.5, angZ3, 'Living Pileta');
+        add('living', -11.2, -6.5, angZ3, 'Living Casa');
+      }
+      return items;
+    }
+
+    const STORAGE_KEY = 'boda_mapa_casa_campo_v1';
+    let state = {
+      items: [], selectedId: null, viewBox: [...FULL_VIEWBOX],
+      showGrid: true, showLabels: true, showTrees: true, showClearance: true,
+      snap: true, rulerMode: false, rulerPoints: []
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.items)) { state.items = parsed.items; return; }
+        }
+      } catch (e) {}
+      state.items = buildPreset('propuesta1');
+    }
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: state.items })); } catch (e) {}
+    }
+
+    const svg = document.getElementById('map-svg');
+    const layerGrid = document.getElementById('layer-grid');
+    const layerSite = document.getElementById('layer-site');
+    const layerLabels = document.getElementById('layer-labels');
+    const layerItems = document.getElementById('layer-items');
+    const layerRuler = document.getElementById('layer-ruler');
+    const inspector = document.getElementById('inspector');
+    const inspLabel = document.getElementById('insp-label');
+    const inspDims = document.getElementById('insp-dims');
+    const inspAngle = document.getElementById('insp-angle');
+    const inspSizeRow = document.getElementById('insp-size-row');
+    const inspW = document.getElementById('insp-w');
+    const inspH = document.getElementById('insp-h');
+
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    function el(tag, attrs = {}, parent = null) {
+      const node = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) node.setAttribute(k, v);
+      if (parent) parent.appendChild(node);
+      return node;
+    }
+
+    function updateViewBox() {
+      svg.setAttribute('viewBox', state.viewBox.join(' '));
+      updateScaleBar();
+    }
+
+    function clientToSvg(clientX, clientY) {
+      const rect = svg.getBoundingClientRect();
+      const [vx, vy, vw, vh] = state.viewBox;
+      const scale = Math.min(rect.width / vw, rect.height / vh);
+      const offsetX = (rect.width - vw * scale) / 2;
+      const offsetY = (rect.height - vh * scale) / 2;
+      return {
+        x: vx + (clientX - rect.left - offsetX) / scale,
+        y: vy + (clientY - rect.top - offsetY) / scale
+      };
+    }
+
+    function updateScaleBar() {
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const scale = Math.min(rect.width / state.viewBox[2], rect.height / state.viewBox[3]);
+      let chosen = 5;
+      for (const m of [1, 2, 5, 10, 20]) if (m * scale >= 45 && m * scale <= 130) { chosen = m; break; }
+      if (chosen * scale < 35) chosen = 20;
+      if (chosen * scale > 150) chosen = 1;
+      document.getElementById('scale-bar').style.width = Math.round(chosen * scale) + 'px';
+      document.getElementById('scale-label').textContent = chosen + ' m';
+    }
+
+    function renderSite() {
+      layerSite.innerHTML = '';
+      layerLabels.innerHTML = '';
+      const isDark = document.documentElement.classList.contains('dark');
+      const plotFill = isDark ? '#1b241c' : '#e8ede4';
+      const plotStroke = isDark ? '#94a3b8' : '#64748b';
+      const roadColor = isDark ? '#3a3730' : '#d6cfc2';
+      const treeFill = isDark ? '#2d5a34' : '#4d7c4f';
+      const treeStroke = isDark ? '#1e3f23' : '#365a38';
+
+      el('polygon', {
+        points: SITE.plot.map(p => p.join(',')).join(' '),
+        fill: plotFill, stroke: plotStroke, 'stroke-width': 0.35, 'stroke-dasharray': '1.2 0.6'
+      }, layerSite);
+
+      el('path', { d: SITE.driveway, fill: 'none', stroke: roadColor, 'stroke-width': 3.8, 'stroke-linecap': 'round', opacity: 0.75 }, layerSite);
+
+      SITE.zones.forEach(z => {
+        el('polygon', {
+          points: z.points.map(p => p.join(',')).join(' '),
+          fill: z.color, 'fill-opacity': isDark ? 0.22 : 0.17,
+          stroke: z.color, 'stroke-width': 0.28, 'stroke-linejoin': 'round'
+        }, layerSite);
+        const [lx, ly] = z.labelPos;
+        const lg = el('g', { style: 'pointer-events:none;' }, layerLabels);
+        const t1 = el('text', { x: lx, y: ly - 0.5, 'text-anchor': 'middle', 'font-size': 1.55, 'font-weight': 700, fill: z.color, opacity: 0.92 }, lg);
+        t1.textContent = z.name;
+        const t2 = el('text', { x: lx, y: ly + 1.1, 'text-anchor': 'middle', 'font-size': 1.15, fill: 'var(--foreground)', opacity: 0.78 }, lg);
+        t2.textContent = `${z.area} (${z.dims})`;
+      });
+
+      if (state.showTrees) {
+        const tg = el('g', { opacity: isDark ? 0.58 : 0.62 }, layerSite);
+        SITE.trees.forEach(([tx, ty, r]) => {
+          el('circle', { cx: tx + 0.35, cy: ty + 0.35, r, fill: '#000', opacity: 0.18 }, tg);
+          el('circle', { cx: tx, cy: ty, r, fill: treeFill, stroke: treeStroke, 'stroke-width': 0.15 }, tg);
+          el('circle', { cx: tx, cy: ty, r: 0.28, fill: '#5c4033', opacity: 0.7 }, tg);
+        });
+      }
+
+      const pl = SITE.pool;
+      const pg = el('g', { transform: `translate(${pl.cx},${pl.cy}) rotate(${pl.angle})` }, layerSite);
+      el('ellipse', { rx: pl.rx + 0.6, ry: pl.ry + 0.6, fill: isDark ? '#3f3f46' : '#d4d0c8', stroke: plotStroke, 'stroke-width': 0.15 }, pg);
+      el('ellipse', { rx: pl.rx, ry: pl.ry, fill: 'url(#pool-grad)', stroke: '#0ea5e9', 'stroke-width': 0.2 }, pg);
+      const plTxt = el('text', { x: pl.cx, y: pl.cy + 0.4, 'text-anchor': 'middle', 'font-size': 1.1, 'font-weight': 600, fill: '#ffffff', style: 'pointer-events:none;' }, layerLabels);
+      plTxt.textContent = 'Pileta';
+
+      SITE.buildings.forEach(b => {
+        const bg = el('g', { transform: `translate(${b.cx},${b.cy}) rotate(${b.angle})` }, layerSite);
+        el('rect', { x: -b.w/2 + 0.45, y: -b.h/2 + 0.45, width: b.w, height: b.h, rx: 0.25, fill: '#000', opacity: 0.25 }, bg);
+        el('rect', { x: -b.w/2, y: -b.h/2, width: b.w, height: b.h, rx: 0.2, fill: 'url(#roof-pattern)', stroke: '#7c2d12', 'stroke-width': 0.22 }, bg);
+        el('line', { x1: 0, y1: -b.h/2, x2: 0, y2: b.h/2, stroke: '#fed7aa', 'stroke-width': 0.18, opacity: 0.65 }, bg);
+        const bt = el('text', {
+          x: b.cx, y: b.cy + 0.4, 'text-anchor': 'middle', 'font-size': b.w > 4 ? 1.25 : 0.9, 'font-weight': 700,
+          fill: '#ffffff', stroke: '#431407', 'stroke-width': 0.18, 'paint-order': 'stroke', style: 'pointer-events:none;'
+        }, layerLabels);
+        bt.textContent = b.name;
+      });
+
+      const acc = el('text', { x: 10.5, y: 12, 'text-anchor': 'middle', 'font-size': 1.15, fill: 'var(--muted-foreground)', transform: 'rotate(-72 10.5 12)', style: 'pointer-events:none;' }, layerLabels);
+      acc.textContent = 'Camino de acceso';
+
+      layerGrid.style.display = state.showGrid ? '' : 'none';
+      layerLabels.style.display = state.showLabels ? '' : 'none';
+    }
+
+    function renderItems() {
+      layerItems.innerHTML = '';
+      const isDark = document.documentElement.classList.contains('dark');
+      const chairFill = isDark ? '#cbd5e1' : '#f8fafc';
+      const chairStroke = isDark ? '#1e293b' : '#475569';
+
+      state.items.forEach(item => {
+        const def = CATALOG_MAP[item.type] || { color: '#64748b', guests: 0 };
+        const isSel = item.id === state.selectedId;
+        const g = el('g', { class: 'item-group', 'data-id': item.id, transform: `translate(${item.x},${item.y}) rotate(${item.angle})` }, layerItems);
+        const w = item.w, h = item.h;
+
+        if (state.showClearance) {
+          if (def.clearance) {
+            const c = def.clearance;
+            el('rect', { x: -w/2 - c, y: -h/2 - c, width: w + 2*c, height: h + 2*c, rx: 0.35, fill: def.color, 'fill-opacity': 0.06, stroke: def.color, 'stroke-width': 0.06, 'stroke-dasharray': '0.25 0.2', 'pointer-events': 'none' }, g);
+          }
+          if (def.serviceFront) {
+            const sf = def.serviceFront;
+            el('rect', { x: -w/2, y: h/2, width: w, height: sf, rx: 0.15, fill: def.color, 'fill-opacity': 0.10, stroke: def.color, 'stroke-width': 0.06, 'stroke-dasharray': '0.22 0.18', 'pointer-events': 'none' }, g);
+            const ft = el('text', { x: 0, y: h/2 + sf/2 + 0.18, 'text-anchor': 'middle', 'font-size': 0.42, fill: def.color, opacity: 0.85, 'pointer-events': 'none' }, g);
+            ft.textContent = 'Fila / Acceso';
+          }
+        }
+
+        if (item.type === 'table_rect_8' || item.type === 'table_imp_8' || item.type === 'table_novios') {
+          const tw = def.tableW, th = def.tableH;
+          el('rect', { x: -w/2, y: -h/2, width: w, height: h, fill: 'transparent' }, g);
+          const drawChair = (cx, cy, rot) => {
+            const cg = el('g', { transform: `translate(${cx},${cy}) rotate(${rot})` }, g);
+            el('rect', { x: -0.21, y: -0.20, width: 0.42, height: 0.40, rx: 0.08, fill: chairFill, stroke: chairStroke, 'stroke-width': 0.05 }, cg);
+            el('rect', { x: -0.21, y: -0.22, width: 0.42, height: 0.09, rx: 0.04, fill: chairStroke }, cg);
+          };
+          if (item.type === 'table_rect_8') {
+            [-0.58, 0, 0.58].forEach(ox => { drawChair(ox, -th/2 - 0.30, 0); drawChair(ox, th/2 + 0.30, 180); });
+            drawChair(-tw/2 - 0.30, 0, -90); drawChair(tw/2 + 0.30, 0, 90);
+          } else if (item.type === 'table_imp_8') {
+            [-0.66, -0.22, 0.22, 0.66].forEach(ox => { drawChair(ox, -th/2 - 0.30, 0); drawChair(ox, th/2 + 0.30, 180); });
+          } else {
+            [-0.36, 0.36].forEach(ox => drawChair(ox, -th/2 + 0.275 - 0.30, 0));
+          }
+          const ty = item.type === 'table_novios' ? 0.275 : 0;
+          el('rect', { x: -tw/2, y: -th/2 + ty, width: tw, height: th, rx: 0.08, fill: def.color, 'fill-opacity': 0.88, stroke: isDark ? '#fef3c7' : '#78350f', 'stroke-width': 0.07 }, g);
+        } else if (item.type === 'buffet_1' || item.type === 'buffet_2' || item.type === 'sweet_table') {
+          el('rect', { x: -w/2, y: -h/2, width: w, height: h, rx: 0.08, fill: def.color, 'fill-opacity': 0.85, stroke: '#ffffff', 'stroke-width': 0.06 }, g);
+          const count = item.type === 'buffet_2' ? 5 : 3;
+          for (let i = 0; i < count; i++) {
+            const dx = -w/2 + (w / (count + 1)) * (i + 1);
+            el('rect', { x: dx - 0.2, y: -0.18, width: 0.4, height: 0.36, rx: 0.06, fill: '#fff', opacity: 0.45 }, g);
+          }
+        } else if (item.type === 'bar') {
+          el('rect', { x: -w/2, y: -h/2, width: w, height: h, rx: 0.12, fill: def.color, 'fill-opacity': 0.22, stroke: def.color, 'stroke-width': 0.08, 'stroke-dasharray': '0.2 0.12' }, g);
+          el('rect', { x: -w/2, y: h/2 - 0.75, width: w, height: 0.75, rx: 0.08, fill: def.color, 'fill-opacity': 0.9, stroke: '#e0f2fe', 'stroke-width': 0.06 }, g);
+          el('rect', { x: -w/2 + 0.2, y: -h/2 + 0.08, width: w - 0.4, height: 0.35, rx: 0.05, fill: def.color, 'fill-opacity': 0.55 }, g);
+        } else if (item.type === 'dj') {
+          el('rect', { x: -w/2, y: -h/2, width: w, height: h, rx: 0.15, fill: def.color, 'fill-opacity': 0.2, stroke: def.color, 'stroke-width': 0.08 }, g);
+          el('rect', { x: -1.0, y: 0.05, width: 2.0, height: 0.85, rx: 0.08, fill: def.color, 'fill-opacity': 0.92 }, g);
+          el('circle', { cx: -0.45, cy: 0.47, r: 0.24, fill: '#fff', opacity: 0.55 }, g);
+          el('circle', { cx: 0.45, cy: 0.47, r: 0.24, fill: '#fff', opacity: 0.55 }, g);
+          el('rect', { x: -w/2 + 0.12, y: 0.15, width: 0.45, height: 0.55, rx: 0.06, fill: '#1e1b4b', stroke: '#c4b5fd', 'stroke-width': 0.06 }, g);
+          el('rect', { x: w/2 - 0.57, y: 0.15, width: 0.45, height: 0.55, rx: 0.06, fill: '#1e1b4b', stroke: '#c4b5fd', 'stroke-width': 0.06 }, g);
+        } else if (item.type === 'dance_5x5' || item.type === 'dance_6x4') {
+          el('rect', { x: -w/2, y: -h/2, width: w, height: h, rx: 0.2, fill: 'url(#dance-pattern)', stroke: def.color, 'stroke-width': 0.14 }, g);
+        } else if (item.type === 'living') {
+          el('rect', { x: -w/2, y: -h/2, width: w, height: h, rx: 0.2, fill: def.color, 'fill-opacity': 0.18, stroke: def.color, 'stroke-width': 0.08 }, g);
+          el('rect', { x: -w/2 + 0.15, y: -h/2 + 0.15, width: w - 0.3, height: 0.7, rx: 0.15, fill: def.color, 'fill-opacity': 0.85 }, g);
+          el('rect', { x: -w/2 + 0.15, y: -h/2 + 0.95, width: 0.7, height: h - 1.15, rx: 0.15, fill: def.color, 'fill-opacity': 0.75 }, g);
+          el('rect', { x: -0.25, y: 0.05, width: 1.1, height: 0.7, rx: 0.1, fill: '#fff', opacity: 0.55, stroke: def.color, 'stroke-width': 0.05 }, g);
+        } else if (item.type === 'gazebo') {
+          el('rect', { x: -w/2, y: -h/2, width: w, height: h, rx: 0.1, fill: def.color, 'fill-opacity': 0.2, stroke: def.color, 'stroke-width': 0.12 }, g);
+          el('line', { x1: -w/2, y1: -h/2, x2: w/2, y2: h/2, stroke: def.color, 'stroke-width': 0.07, opacity: 0.7 }, g);
+          el('line', { x1: w/2, y1: -h/2, x2: -w/2, y2: h/2, stroke: def.color, 'stroke-width': 0.07, opacity: 0.7 }, g);
+        } else {
+          el('rect', { x: -w/2, y: -h/2, width: w, height: h, rx: 0.25, fill: def.color, 'fill-opacity': 0.35, stroke: def.color, 'stroke-width': 0.12 }, g);
+          el('line', { x1: -w/2, y1: -h/2, x2: w/2, y2: h/2, stroke: def.color, 'stroke-width': 0.1 }, g);
+        }
+
+        const lightBgItem = item.type.startsWith('dance_') || item.type === 'gazebo' || item.type === 'living';
+        const lbl = el('text', {
+          x: 0, y: 0.18, 'text-anchor': 'middle', 'font-size': Math.min(0.65, Math.max(0.42, w * 0.18)), 'font-weight': 700,
+          fill: lightBgItem ? 'var(--foreground)' : '#ffffff',
+          stroke: lightBgItem ? 'var(--background)' : '#000000',
+          'stroke-width': 0.12, 'paint-order': 'stroke', 'pointer-events': 'none'
+        }, g);
+        lbl.textContent = item.label;
+
+        if (isSel) {
+          el('rect', { x: -w/2 - 0.12, y: -h/2 - 0.12, width: w + 0.24, height: h + 0.24, rx: 0.18, fill: 'none', stroke: 'var(--primary)', 'stroke-width': 0.12, 'pointer-events': 'none' }, g);
+          const handleY = -h/2 - 0.95;
+          el('line', { x1: 0, y1: -h/2 - 0.12, x2: 0, y2: handleY, stroke: 'var(--primary)', 'stroke-width': 0.08, 'pointer-events': 'none' }, g);
+          el('circle', { cx: 0, cy: handleY, r: 0.36, fill: 'var(--primary)', stroke: '#ffffff', 'stroke-width': 0.09, class: 'rotate-handle', 'data-rotate-id': item.id }, g);
+        }
+      });
+
+      updateStatsAndSummary();
+      updateInspector();
+    }
+
+    function renderRuler() {
+      layerRuler.innerHTML = '';
+      if (!state.rulerPoints.length) return;
+      state.rulerPoints.forEach(p => el('circle', { cx: p.x, cy: p.y, r: 0.35, fill: 'var(--primary)', stroke: '#fff', 'stroke-width': 0.1 }, layerRuler));
+      if (state.rulerPoints.length === 2) {
+        const [a, b] = state.rulerPoints;
+        const dist = Math.hypot(b.x - a.x, b.y - a.y);
+        el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: 'var(--primary)', 'stroke-width': 0.16, 'stroke-dasharray': '0.35 0.2' }, layerRuler);
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        el('rect', { x: mx - 1.8, y: my - 0.9, width: 3.6, height: 1.3, rx: 0.25, fill: 'var(--primary)' }, layerRuler);
+        const t = el('text', { x: mx, y: my + 0.02, 'text-anchor': 'middle', 'font-size': 0.78, 'font-weight': 700, fill: '#fff' }, layerRuler);
+        t.textContent = dist.toFixed(2) + ' m';
+        document.getElementById('ruler-result').textContent = `${dist.toFixed(2)} m`;
+      }
+    }
+
+    function updateStatsAndSummary() {
+      let guests = 0, tables = 0;
+      state.items.forEach(it => { const def = CATALOG_MAP[it.type]; if (def && def.guests) { guests += def.guests; tables++; } });
+      document.getElementById('guest-count').textContent = `${guests} inv.`;
+      document.getElementById('sum-guests').textContent = guests;
+      document.getElementById('sum-tables').textContent = tables;
+      document.getElementById('item-total-badge').textContent = state.items.length;
+      document.getElementById('guest-dot').style.background = guests >= 60 && guests <= 72 ? 'var(--success)' : (guests < 60 ? 'var(--warning)' : 'var(--primary)');
+
+      const placedList = document.getElementById('placed-list');
+      placedList.innerHTML = '';
+      if (!state.items.length) {
+        placedList.innerHTML = '<div class="muted" style="font-style:italic;">No hay elementos todavía.</div>';
+      } else {
+        state.items.forEach(it => {
+          const def = CATALOG_MAP[it.type] || {};
+          const row = document.createElement('div');
+          row.className = 'placed-row' + (it.id === state.selectedId ? ' selected' : '');
+          row.innerHTML = `<div style="display:flex;align-items:center;gap:8px;min-width:0;"><span style="width:10px;height:10px;border-radius:2px;flex-shrink:0;background:${def.color || '#888'}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;">${it.label}</span></div><span class="mono muted">${it.w.toFixed(1)}×${it.h.toFixed(1)}m</span>`;
+          row.onclick = () => { state.selectedId = it.id; renderItems(); };
+          placedList.appendChild(row);
+        });
+      }
+    }
+
+    function updateInspector() {
+      const item = state.items.find(i => i.id === state.selectedId);
+      if (!item) { inspector.classList.add('hidden'); return; }
+      const def = CATALOG_MAP[item.type] || {};
+      inspector.classList.remove('hidden');
+      inspLabel.value = item.label;
+      inspDims.textContent = `Huella: ${item.w.toFixed(2)} × ${item.h.toFixed(2)} m${def.guests ? ` · ${def.guests} inv.` : ''}`;
+      inspAngle.textContent = `${Math.round(((item.angle % 360) + 360) % 360)}°`;
+      inspSizeRow.classList.toggle('hidden', !def.resizable);
+      if (def.resizable) { inspW.value = item.w; inspH.value = item.h; }
+    }
+
+    function renderCatalog() {
+      const container = document.getElementById('catalog-list');
+      container.innerHTML = '';
+      CATALOG.forEach(cat => {
+        const sec = document.createElement('div');
+        sec.innerHTML = `<h3 class="cat-title">${cat.category}</h3>`;
+        const list = document.createElement('div');
+        list.className = 'cat-list';
+        cat.items.forEach(def => {
+          const btn = document.createElement('button');
+          btn.className = 'cat-item';
+          btn.innerHTML = `<span class="swatch" style="background:${def.color}"></span><div class="cat-item-body"><div class="cat-item-name"><span>${def.name}</span><span style="color:var(--primary);font-weight:700;">+</span></div><div class="cat-item-desc">${def.desc}</div></div>`;
+          btn.onclick = () => addItemAtViewCenter(def.type);
+          list.appendChild(btn);
+        });
+        sec.appendChild(list);
+        container.appendChild(sec);
+      });
+    }
+
+    function addItemAtViewCenter(type) {
+      const def = CATALOG_MAP[type];
+      if (!def) return;
+      const cx = state.viewBox[0] + state.viewBox[2] / 2;
+      const cy = state.viewBox[1] + state.viewBox[3] / 2;
+      const jitter = (Math.random() - 0.5) * 1.2;
+      const count = state.items.filter(i => i.type === type).length + 1;
+      const newItem = {
+        id: 'it_' + Date.now() + '_' + Math.floor(Math.random()*999),
+        type, x: +(cx + jitter).toFixed(2), y: +(cy + jitter).toFixed(2),
+        w: def.w, h: def.h, angle: 38.4,
+        label: def.guests ? `${def.short} #${count}` : def.short
+      };
+      state.items.push(newItem);
+      state.selectedId = newItem.id;
+      saveState();
+      renderItems();
+      if (window.innerWidth <= 768) document.getElementById('sidebar').classList.add('mobile-closed');
+    }
+
+    let interaction = null;
+    svg.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      const pt = clientToSvg(e.clientX, e.clientY);
+      if (state.rulerMode) {
+        if (state.rulerPoints.length >= 2) state.rulerPoints = [];
+        state.rulerPoints.push(pt);
+        renderRuler();
+        return;
+      }
+      const rotId = e.target.getAttribute && e.target.getAttribute('data-rotate-id');
+      if (rotId) {
+        const item = state.items.find(i => i.id === rotId);
+        if (item) { interaction = { mode: 'rotate', item }; svg.setPointerCapture(e.pointerId); return; }
+      }
+      const itemGroup = e.target.closest && e.target.closest('.item-group');
+      if (itemGroup) {
+        const id = itemGroup.getAttribute('data-id');
+        const item = state.items.find(i => i.id === id);
+        if (item) {
+          state.selectedId = id;
+          interaction = { mode: 'drag', item, offsetX: pt.x - item.x, offsetY: pt.y - item.y };
+          svg.setPointerCapture(e.pointerId);
+          renderItems();
+          return;
+        }
+      }
+      if (state.selectedId) { state.selectedId = null; renderItems(); }
+      interaction = { mode: 'pan', startClientX: e.clientX, startClientY: e.clientY, startViewBox: [...state.viewBox] };
+      svg.classList.remove('map-cursor-grab'); svg.classList.add('map-cursor-grabbing');
+      svg.setPointerCapture(e.pointerId);
+    });
+
+    svg.addEventListener('pointermove', (e) => {
+      const pt = clientToSvg(e.clientX, e.clientY);
+      document.getElementById('cursor-coords').textContent = `${pt.x.toFixed(1)}m, ${pt.y.toFixed(1)}m`;
+      if (!interaction) return;
+      if (interaction.mode === 'drag') {
+        let nx = pt.x - interaction.offsetX, ny = pt.y - interaction.offsetY;
+        if (state.snap) { nx = Math.round(nx * 4) / 4; ny = Math.round(ny * 4) / 4; }
+        interaction.item.x = +nx.toFixed(2); interaction.item.y = +ny.toFixed(2);
+        renderItems();
+      } else if (interaction.mode === 'rotate') {
+        let deg = Math.atan2(pt.y - interaction.item.y, pt.x - interaction.item.x) * 180 / Math.PI + 90;
+        if (e.shiftKey) deg = Math.round(deg / 15) * 15;
+        interaction.item.angle = +deg.toFixed(1);
+        renderItems();
+      } else if (interaction.mode === 'pan') {
+        const rect = svg.getBoundingClientRect();
+        const [vx, vy, vw, vh] = interaction.startViewBox;
+        const scale = Math.min(rect.width / vw, rect.height / vh);
+        state.viewBox = [vx - (e.clientX - interaction.startClientX) / scale, vy - (e.clientY - interaction.startClientY) / scale, vw, vh];
+        updateViewBox();
+      }
+    });
+
+    const endInteraction = () => {
+      if (!interaction) return;
+      if (interaction.mode === 'drag' || interaction.mode === 'rotate') saveState();
+      interaction = null;
+      svg.classList.remove('map-cursor-grabbing');
+      if (!state.rulerMode) svg.classList.add('map-cursor-grab');
+    };
+    svg.addEventListener('pointerup', endInteraction);
+    svg.addEventListener('pointercancel', endInteraction);
+
+    svg.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      zoomAt(e.deltaY < 0 ? 0.86 : 1.16, e.clientX, e.clientY);
+    }, { passive: false });
+
+    function zoomAt(factor, clientX, clientY) {
+      const [vx, vy, vw, vh] = state.viewBox;
+      const newW = Math.min(160, Math.max(8, vw * factor));
+      const newH = Math.min(135, Math.max(6.5, vh * factor));
+      const actualFactor = newW / vw;
+      let focusX = vx + vw / 2, focusY = vy + vh / 2;
+      if (clientX !== undefined && clientY !== undefined) {
+        const pt = clientToSvg(clientX, clientY); focusX = pt.x; focusY = pt.y;
+      }
+      state.viewBox = [focusX - (focusX - vx) * actualFactor, focusY - (focusY - vy) * actualFactor, newW, newH];
+      updateViewBox();
+    }
+
+    document.querySelectorAll('.view-btn').forEach(btn => {
+      btn.onclick = () => {
+        const v = btn.getAttribute('data-view');
+        state.viewBox = v === 'all' ? [...FULL_VIEWBOX] : [...SITE.zones.find(z => z.id === v).viewBox];
+        updateViewBox();
+      };
+    });
+    document.getElementById('btn-zoom-in').onclick = () => zoomAt(0.78);
+    document.getElementById('btn-zoom-out').onclick = () => zoomAt(1.28);
+    document.getElementById('chk-grid').onchange = (e) => { state.showGrid = e.target.checked; renderSite(); };
+    document.getElementById('chk-labels').onchange = (e) => { state.showLabels = e.target.checked; renderSite(); };
+    document.getElementById('chk-trees').onchange = (e) => { state.showTrees = e.target.checked; renderSite(); };
+    document.getElementById('chk-snap').onchange = (e) => { state.snap = e.target.checked; };
+
+    const btnClearance = document.getElementById('btn-clearance');
+    btnClearance.onclick = () => {
+      state.showClearance = !state.showClearance;
+      btnClearance.classList.toggle('btn-primary', state.showClearance);
+      renderItems();
+    };
+
+    document.getElementById('btn-theme').onclick = () => {
+      document.documentElement.classList.toggle('dark');
+      renderSite(); renderItems();
+    };
+
+    const btnRuler = document.getElementById('btn-ruler');
+    const rulerBanner = document.getElementById('ruler-banner');
+    btnRuler.onclick = () => {
+      state.rulerMode = !state.rulerMode; state.rulerPoints = [];
+      document.getElementById('ruler-result').textContent = '';
+      rulerBanner.classList.toggle('hidden', !state.rulerMode);
+      btnRuler.classList.toggle('btn-primary', state.rulerMode);
+      svg.classList.toggle('map-cursor-crosshair', state.rulerMode);
+      svg.classList.toggle('map-cursor-grab', !state.rulerMode);
+      renderRuler();
+    };
+    document.getElementById('btn-ruler-clear').onclick = () => { state.rulerPoints = []; document.getElementById('ruler-result').textContent = ''; renderRuler(); };
+
+    const presetSelect = document.getElementById('preset-select');
+    presetSelect.onchange = (e) => {
+      const val = e.target.value; if (!val) return;
+      state.items = val === 'vacio' ? [] : buildPreset(val);
+      state.selectedId = null; saveState(); renderItems(); presetSelect.value = '';
+    };
+
+    inspLabel.oninput = () => { const it = state.items.find(i => i.id === state.selectedId); if (it) { it.label = inspLabel.value; saveState(); renderItems(); } };
+    inspW.onchange = () => { const it = state.items.find(i => i.id === state.selectedId); const v = parseFloat(inspW.value); if (it && v >= 0.5 && v <= 20) { it.w = v; saveState(); renderItems(); } };
+    inspH.onchange = () => { const it = state.items.find(i => i.id === state.selectedId); const v = parseFloat(inspH.value); if (it && v >= 0.5 && v <= 20) { it.h = v; saveState(); renderItems(); } };
+    document.querySelectorAll('.rot-btn').forEach(b => b.onclick = () => { const it = state.items.find(i => i.id === state.selectedId); if (it) { it.angle = +(it.angle + parseFloat(b.dataset.rot)).toFixed(1); saveState(); renderItems(); } });
+    document.querySelectorAll('.setrot-btn').forEach(b => b.onclick = () => { const it = state.items.find(i => i.id === state.selectedId); if (it) { it.angle = parseFloat(b.dataset.setrot); saveState(); renderItems(); } });
+
+    function duplicateSelected() {
+      const it = state.items.find(i => i.id === state.selectedId); if (!it) return;
+      const copy = { ...it, id: 'it_' + Date.now() + '_' + Math.floor(Math.random()*999), x: +(it.x + 1.2).toFixed(2), y: +(it.y + 1.2).toFixed(2) };
+      state.items.push(copy); state.selectedId = copy.id; saveState(); renderItems();
+    }
+    function deleteSelected() {
+      if (!state.selectedId) return;
+      state.items = state.items.filter(i => i.id !== state.selectedId);
+      state.selectedId = null; saveState(); renderItems();
+    }
+    document.getElementById('insp-dup').onclick = duplicateSelected;
+    document.getElementById('insp-del').onclick = deleteSelected;
+    document.getElementById('insp-close').onclick = () => { state.selectedId = null; renderItems(); };
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedId) { e.preventDefault(); deleteSelected(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && state.selectedId) { e.preventDefault(); duplicateSelected(); }
+      else if (e.key === 'Escape') { state.selectedId = null; if (state.rulerMode) btnRuler.click(); renderItems(); }
+    });
+
+    document.getElementById('btn-export').onclick = () => {
+      const blob = new Blob([JSON.stringify({ version: 1, items: state.items }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'distribucion-boda.json'; a.click();
+    };
+    document.getElementById('input-import').onchange = (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try { const d = JSON.parse(reader.result); if (Array.isArray(d.items)) { state.items = d.items; state.selectedId = null; saveState(); renderItems(); } }
+        catch { alert('Archivo JSON inválido.'); }
+      };
+      reader.readAsText(file); e.target.value = '';
+    };
+
+    const tabPalette = document.getElementById('tab-palette'), tabSummary = document.getElementById('tab-summary');
+    const panelPalette = document.getElementById('panel-palette'), panelSummary = document.getElementById('panel-summary');
+    tabPalette.onclick = () => { panelPalette.classList.remove('hidden'); panelSummary.classList.add('hidden'); tabPalette.classList.add('active'); tabSummary.classList.remove('active'); };
+    tabSummary.onclick = () => { panelSummary.classList.remove('hidden'); panelPalette.classList.add('hidden'); tabSummary.classList.add('active'); tabPalette.classList.remove('active'); };
+
+    const sidebar = document.getElementById('sidebar');
+    document.getElementById('btn-toggle-sidebar').onclick = () => sidebar.classList.toggle('mobile-closed');
+    document.getElementById('btn-close-sidebar').onclick = () => sidebar.classList.add('mobile-closed');
+    window.addEventListener('resize', updateScaleBar);
+
+    loadState(); renderCatalog(); renderSite(); renderItems(); updateViewBox();
+  })();
+  </script>
+</body>
+</html>
